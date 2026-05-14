@@ -1,0 +1,519 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Random Pokémon</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      min-height: 100vh;
+      background: #1a1a2e;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      padding: 20px;
+    }
+
+    h1 {
+      color: #fff;
+      font-size: 2rem;
+      letter-spacing: 2px;
+      margin-bottom: 24px;
+      text-shadow: 0 0 20px rgba(255,255,255,0.3);
+    }
+
+    h1 span {
+      color: #ffcb05;
+    }
+
+    .card-wrapper {
+      perspective: 1000px;
+    }
+
+    .card {
+      width: 360px;
+      max-width: 100%;
+      border-radius: 24px;
+      padding: 32px 28px 28px;
+      cursor: pointer;
+      position: relative;
+      box-shadow: 0 20px 60px rgba(0,0,0,0.5);
+      transition: transform 0.15s ease, box-shadow 0.15s ease;
+      background: linear-gradient(135deg, #a8a878 0%, #c8c8a8 100%);
+      user-select: none;
+    }
+
+    .card:hover {
+      transform: translateY(-4px) scale(1.01);
+      box-shadow: 0 28px 70px rgba(0,0,0,0.6);
+    }
+
+    .card:active {
+      transform: translateY(0) scale(0.99);
+    }
+
+    .card.loading {
+      pointer-events: none;
+    }
+
+    /* fade-in animation */
+    @keyframes fadeInUp {
+      from { opacity: 0; transform: translateY(16px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    .card-content {
+      animation: fadeInUp 0.35s ease;
+    }
+
+    /* spinner */
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    .spinner {
+      display: none;
+      width: 48px;
+      height: 48px;
+      border: 5px solid rgba(255,255,255,0.3);
+      border-top-color: #fff;
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+      margin: 60px auto;
+    }
+
+    .card.loading .spinner {
+      display: block;
+    }
+
+    .card.loading .card-content {
+      display: none;
+    }
+
+    /* number */
+    .poke-number {
+      font-size: 0.85rem;
+      font-weight: 700;
+      color: rgba(0,0,0,0.4);
+      letter-spacing: 1px;
+      text-align: right;
+    }
+
+    /* artwork */
+    .artwork-wrap {
+      display: flex;
+      justify-content: center;
+      margin: -8px 0 8px;
+    }
+
+    .artwork-wrap img {
+      width: 180px;
+      height: 180px;
+      object-fit: contain;
+      filter: drop-shadow(0 8px 16px rgba(0,0,0,0.25));
+      transition: transform 0.3s ease;
+    }
+
+    .card:hover .artwork-wrap img {
+      transform: scale(1.05) translateY(-4px);
+    }
+
+    /* name */
+    .poke-name {
+      text-align: center;
+      font-size: 1.7rem;
+      font-weight: 800;
+      color: #fff;
+      text-shadow: 0 2px 8px rgba(0,0,0,0.3);
+      margin-bottom: 10px;
+    }
+
+    /* types */
+    .types {
+      display: flex;
+      justify-content: center;
+      gap: 8px;
+      margin-bottom: 18px;
+    }
+
+    .type-badge {
+      padding: 4px 16px;
+      border-radius: 20px;
+      font-size: 0.8rem;
+      font-weight: 700;
+      color: #fff;
+      white-space: nowrap;
+      text-shadow: 0 1px 3px rgba(0,0,0,0.3);
+      box-shadow: 0 2px 6px rgba(0,0,0,0.2);
+    }
+
+    /* info row */
+    .info-row {
+      display: flex;
+      justify-content: space-around;
+      background: rgba(0,0,0,0.15);
+      border-radius: 12px;
+      padding: 10px 0;
+      margin-bottom: 18px;
+    }
+
+    .info-item {
+      text-align: center;
+    }
+
+    .info-label {
+      font-size: 0.68rem;
+      font-weight: 600;
+      color: rgba(255,255,255,0.65);
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      margin-bottom: 2px;
+    }
+
+    .info-value {
+      font-size: 1rem;
+      font-weight: 800;
+      color: #fff;
+    }
+
+    /* abilities */
+    .abilities {
+      margin-bottom: 18px;
+    }
+
+    .section-title {
+      font-size: 0.7rem;
+      font-weight: 700;
+      color: rgba(255,255,255,0.65);
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      margin-bottom: 6px;
+    }
+
+    .ability-tags {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .ability-tag {
+      background: rgba(255,255,255,0.25);
+      color: #fff;
+      font-size: 0.78rem;
+      font-weight: 600;
+      padding: 3px 10px;
+      border-radius: 8px;
+      text-transform: capitalize;
+    }
+
+    .ability-tag.hidden {
+      background: rgba(255,255,255,0.12);
+      font-style: italic;
+    }
+
+    /* stats */
+    .stats { margin-bottom: 8px; }
+
+    .stat-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 5px;
+    }
+
+    .stat-name {
+      font-size: 0.65rem;
+      font-weight: 700;
+      color: rgba(255,255,255,0.65);
+      width: 52px;
+      flex-shrink: 0;
+    }
+
+    .stat-value {
+      font-size: 0.8rem;
+      font-weight: 800;
+      color: #fff;
+      width: 28px;
+      flex-shrink: 0;
+      text-align: right;
+    }
+
+    .stat-bar-bg {
+      flex: 1;
+      height: 6px;
+      background: rgba(0,0,0,0.2);
+      border-radius: 3px;
+      overflow: hidden;
+    }
+
+    .stat-bar {
+      height: 100%;
+      border-radius: 3px;
+      background: rgba(255,255,255,0.7);
+      transition: width 0.5s ease;
+    }
+
+    /* hint */
+    .hint {
+      text-align: center;
+      margin-top: 6px;
+      font-size: 0.7rem;
+      color: rgba(255,255,255,0.5);
+    }
+
+    /* next button */
+    .btn-next {
+      margin-top: 20px;
+      padding: 12px 36px;
+      border: none;
+      border-radius: 50px;
+      background: #ffcb05;
+      color: #2a2a2a;
+      font-size: 1rem;
+      font-weight: 800;
+      cursor: pointer;
+      letter-spacing: 1px;
+      box-shadow: 0 4px 20px rgba(255,203,5,0.4);
+      transition: transform 0.15s, box-shadow 0.15s;
+    }
+
+    .btn-next:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 8px 28px rgba(255,203,5,0.5);
+    }
+
+    .btn-next:active {
+      transform: translateY(0);
+    }
+
+    .btn-next:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+      transform: none;
+    }
+
+    @media (max-width: 400px) {
+      .card { width: 100%; padding: 24px 18px 20px; }
+      .artwork-wrap img { width: 140px; height: 140px; }
+      .poke-name { font-size: 1.4rem; }
+    }
+  </style>
+</head>
+<body>
+
+<h1>Random <span>Pokémon</span></h1>
+
+<div class="card-wrapper">
+  <div class="card" id="card">
+    <div class="spinner"></div>
+    <div class="card-content" id="cardContent">
+      <div class="poke-number" id="pokeNumber">#000</div>
+      <div class="artwork-wrap">
+        <img id="pokeImg" src="" alt="Pokémon">
+      </div>
+      <div class="poke-name" id="pokeName">---</div>
+      <div class="types" id="pokeTypes"></div>
+      <div class="info-row">
+        <div class="info-item">
+          <div class="info-label">身長</div>
+          <div class="info-value" id="pokeHeight">-</div>
+        </div>
+        <div class="info-item">
+          <div class="info-label">体重</div>
+          <div class="info-value" id="pokeWeight">-</div>
+        </div>
+        <div class="info-item">
+          <div class="info-label">基礎EXP</div>
+          <div class="info-value" id="pokeExp">-</div>
+        </div>
+      </div>
+      <div class="abilities">
+        <div class="section-title">特性</div>
+        <div class="ability-tags" id="pokeAbilities"></div>
+      </div>
+      <div class="stats">
+        <div class="section-title">種族値</div>
+        <div id="pokeStats"></div>
+      </div>
+      <div class="hint">カードをクリックして次へ ✨</div>
+    </div>
+  </div>
+</div>
+
+<button class="btn-next" id="btnNext">次のポケモン ▶</button>
+
+<script>
+  const TYPE_COLORS = {
+    normal:   '#A8A878', fire:     '#F08030', water:    '#6890F0',
+    electric: '#F8D030', grass:    '#78C850', ice:      '#98D8D8',
+    fighting: '#C03028', poison:   '#A040A0', ground:   '#E0C068',
+    flying:   '#A890F0', psychic:  '#F85888', bug:      '#A8B820',
+    rock:     '#B8A038', ghost:    '#705898', dragon:   '#7038F8',
+    dark:     '#705848', steel:    '#B8B8D0', fairy:    '#EE99AC',
+  };
+
+  const TYPE_JA = {
+    normal: 'ノーマル', fire: 'ほのお',    water: 'みず',
+    electric: 'でんき', grass: 'くさ',     ice: 'こおり',
+    fighting: 'かくとう', poison: 'どく',  ground: 'じめん',
+    flying: 'ひこう',  psychic: 'エスパー', bug: 'むし',
+    rock: 'いわ',      ghost: 'ゴースト',  dragon: 'ドラゴン',
+    dark: 'あく',      steel: 'はがね',    fairy: 'フェアリー',
+  };
+
+  const STAT_JA = {
+    hp: 'HP',
+    attack: 'こうげき',
+    defense: 'ぼうぎょ',
+    'special-attack': 'とくこう',
+    'special-defense': 'とくぼう',
+    speed: 'すばやさ',
+  };
+
+  const TOTAL_POKEMON = 1010;
+
+  const card    = document.getElementById('card');
+  const btnNext = document.getElementById('btnNext');
+
+  function randomId() {
+    return Math.floor(Math.random() * TOTAL_POKEMON) + 1;
+  }
+
+  function setCardGradient(types) {
+    const c1 = TYPE_COLORS[types[0]] || '#A8A878';
+    const c2 = types[1] ? TYPE_COLORS[types[1]] : adjustColor(c1, 30);
+    card.style.background = `linear-gradient(135deg, ${c1} 0%, ${c2} 100%)`;
+  }
+
+  function adjustColor(hex, amount) {
+    const num = parseInt(hex.slice(1), 16);
+    const r = Math.min(255, ((num >> 16) & 0xff) + amount);
+    const g = Math.min(255, ((num >> 8)  & 0xff) + amount);
+    const b = Math.min(255, ( num        & 0xff) + amount);
+    return `#${((r << 16) | (g << 8) | b).toString(16).padStart(6, '0')}`;
+  }
+
+  function getJaName(names) {
+    const ja = names.find(n => n.language.name === 'ja');
+    return ja ? ja.name : null;
+  }
+
+  async function fetchAbilityJa(abilityName) {
+    try {
+      const res = await fetch(`https://pokeapi.co/api/v2/ability/${abilityName}`);
+      const data = await res.json();
+      return getJaName(data.names) || abilityName;
+    } catch {
+      return abilityName;
+    }
+  }
+
+  async function fetchRandom() {
+    card.classList.add('loading');
+    btnNext.disabled = true;
+
+    try {
+      const id = randomId();
+      // pokemon データと species データを並列取得
+      const [pokeRes, speciesRes] = await Promise.all([
+        fetch(`https://pokeapi.co/api/v2/pokemon/${id}`),
+        fetch(`https://pokeapi.co/api/v2/pokemon-species/${id}`),
+      ]);
+      const [pokeData, speciesData] = await Promise.all([
+        pokeRes.json(),
+        speciesRes.json(),
+      ]);
+
+      // 特性の日本語名を並列取得
+      const abilityJaNames = await Promise.all(
+        pokeData.abilities.map(a => fetchAbilityJa(a.ability.name))
+      );
+
+      renderPokemon(pokeData, speciesData, abilityJaNames);
+    } catch (e) {
+      console.error(e);
+    } finally {
+      card.classList.remove('loading');
+      btnNext.disabled = false;
+    }
+  }
+
+  function renderPokemon(data, species, abilityJaNames) {
+    const types = data.types.map(t => t.type.name);
+
+    // カード背景
+    setCardGradient(types);
+
+    // 番号
+    document.getElementById('pokeNumber').textContent =
+      `#${String(data.id).padStart(3, '0')}`;
+
+    // 日本語名（species から取得、なければ英語名）
+    const jaName = getJaName(species.names) || data.name;
+    document.getElementById('pokeName').textContent = jaName;
+
+    // 画像
+    const img = document.getElementById('pokeImg');
+    const artUrl = data.sprites?.other?.['official-artwork']?.front_default
+                || data.sprites?.front_default
+                || '';
+    img.src = artUrl;
+    img.alt = jaName;
+
+    // タイプ（日本語）
+    const typesEl = document.getElementById('pokeTypes');
+    typesEl.innerHTML = types.map(t =>
+      `<span class="type-badge" style="background:${TYPE_COLORS[t]||'#aaa'}">${TYPE_JA[t] || t}</span>`
+    ).join('');
+
+    // 身長・体重・基礎EXP
+    document.getElementById('pokeHeight').textContent =
+      `${(data.height / 10).toFixed(1)} m`;
+    document.getElementById('pokeWeight').textContent =
+      `${(data.weight / 10).toFixed(1)} kg`;
+    document.getElementById('pokeExp').textContent =
+      data.base_experience ?? '?';
+
+    // 特性（日本語）
+    const abilitiesEl = document.getElementById('pokeAbilities');
+    abilitiesEl.innerHTML = data.abilities.map((a, i) =>
+      `<span class="ability-tag${a.is_hidden ? ' hidden' : ''}">${abilityJaNames[i]}${a.is_hidden ? '（隠）' : ''}</span>`
+    ).join('');
+
+    // 種族値（日本語ラベル）
+    const statsEl = document.getElementById('pokeStats');
+    statsEl.innerHTML = data.stats.map(s => {
+      const label = STAT_JA[s.stat.name] || s.stat.name;
+      const pct   = Math.min(100, Math.round(s.base_stat / 255 * 100));
+      return `
+        <div class="stat-row">
+          <span class="stat-name">${label}</span>
+          <span class="stat-value">${s.base_stat}</span>
+          <div class="stat-bar-bg">
+            <div class="stat-bar" style="width:${pct}%"></div>
+          </div>
+        </div>`;
+    }).join('');
+
+    // フェードイン再発火
+    const content = document.getElementById('cardContent');
+    content.style.animation = 'none';
+    content.offsetHeight;
+    content.style.animation = '';
+  }
+
+  card.addEventListener('click', fetchRandom);
+  btnNext.addEventListener('click', fetchRandom);
+
+  fetchRandom();
+</script>
+</body>
+</html>
